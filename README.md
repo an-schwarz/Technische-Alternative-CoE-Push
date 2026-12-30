@@ -12,7 +12,8 @@ CAN over Ethernet (CoE). Received values arrive in Home Assistant immediately in
 > [here][issues] and not to the original project.
 
 > **Beta**
-> Create a backup of Home Assistant before you install this version.
+> Create a backup of Home Assistant before you install this version. Receiving values is in use with a real C.M.I.
+> Sending values from Home Assistant to the C.M.I. has only been tested in simulations so far.
 
 ## Differences to the original
 
