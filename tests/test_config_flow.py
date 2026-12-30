@@ -14,6 +14,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 from ta_cmi import ApiError
 
+from custom_components.ta_coe.config_flow import ConfigFlow
 from custom_components.ta_coe.const import (
     CONF_CAN_IDS,
     CONF_MIN_UPDATE_INTERVAL,
@@ -254,3 +255,24 @@ async def test_option_flow_change_host(
         CONF_SCAN_INTERVAL: 1.0,
         CONF_CAN_IDS: [19],
     }
+
+
+async def test_find_addon_prefers_push_version(hass: HomeAssistant) -> None:
+    """Test that the push add-ons are searched before the original one."""
+    hosts: list[str] = []
+
+    async def update(self, _can_id: int) -> None:
+        hosts.append(self._api.host)
+        raise ApiError("No connection")
+
+    flow = ConfigFlow()
+    flow.hass = hass
+
+    with patch("custom_components.ta_coe.config_flow.CoE.update", update):
+        assert await flow.find_addon() is None
+
+    assert hosts == [
+        "http://b809f7e4-ta-coe-push:9000",
+        "http://local-ta-coe-push:9000",
+        "http://a824d5a9-ta-coe:9000",
+    ]

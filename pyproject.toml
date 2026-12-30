@@ -1,7 +1,7 @@
 [project]
 name = "ta-coe"
-version = "2.1.11"
-description = "The integration polls the digital and analog data from a C.M.I. via the CanOverEthernet(CoE) interface"
+version = "1.0.0b1"
+description = "Push-enabled fork of the Technische Alternative CoE integration for Home Assistant"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -9,7 +9,7 @@ authors = [
     { name = "DeerMaximum", email = "git983456@parabelmail.de" },
 ]
 maintainers = [
-    { name = "DeerMaximum", email = "git983456@parabelmail.de" },
+    { name = "an-schwarz" },
 ]
 requires-python = ">=3.14.9"
 keywords = [
@@ -27,8 +27,8 @@ dependencies = [
 ]
 
 [project.urls]
-homepage = "https://github.com/DeerMaximum/Technische-Alternative-CoE"
-repository = "https://github.com/DeerMaximum/Technische-Alternative-CoE"
+homepage = "https://github.com/an-schwarz/Technische-Alternative-CoE-Push"
+repository = "https://github.com/an-schwarz/Technische-Alternative-CoE-Push"
 
 [dependency-groups]
 dev = [

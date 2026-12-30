@@ -16,7 +16,9 @@ MIN_UPDATE_INTERVAL: timedelta = timedelta(seconds=1)
 DOMAIN: str = "ta_coe"
 
 ADDON_HOSTNAME = "a824d5a9-ta-coe"
-ADDON_PUSH_HOSTNAME = "local-ta-coe-push"
+# The first part is the hash of the add-on repository url. "local" is used for
+# add-ons that were copied to the local add-on folder.
+ADDON_PUSH_HOSTNAMES = ("b809f7e4-ta-coe-push", "local-ta-coe-push")
 ADDON_DEFAULT_PORT = 9000
 
 CONF_CAN_IDS = "can_ids"

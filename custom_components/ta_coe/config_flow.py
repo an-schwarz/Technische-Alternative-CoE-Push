@@ -17,7 +17,7 @@ from ta_cmi import ApiError, CoE
 from .const import (
     ADDON_DEFAULT_PORT,
     ADDON_HOSTNAME,
-    ADDON_PUSH_HOSTNAME,
+    ADDON_PUSH_HOSTNAMES,
     ALLOWED_DOMAINS,
     CONF_CAN_IDS,
     CONF_MIN_UPDATE_INTERVAL,
@@ -67,7 +67,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def find_addon(self) -> str | None:
         """Return the url of the CoE to HTTP addon, preferring the push version."""
-        for hostname in (ADDON_PUSH_HOSTNAME, ADDON_HOSTNAME):
+        for hostname in (*ADDON_PUSH_HOSTNAMES, ADDON_HOSTNAME):
             host = f"http://{hostname}:{ADDON_DEFAULT_PORT}"
             coe: CoE = CoE(host, async_get_clientsession(self.hass))
             try:

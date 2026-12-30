@@ -1,19 +1,19 @@
 {
   "domain": "ta_coe",
-  "name": "Technische Alternative CoE",
+  "name": "Technische Alternative CoE Push",
   "after_dependencies": [
     "http"
   ],
   "codeowners": [
-    "@DeerMaximum"
+    "@an-schwarz"
   ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/DeerMaximum/Technische-Alternative-CoE",
+  "documentation": "https://github.com/an-schwarz/Technische-Alternative-CoE-Push",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/DeerMaximum/Technische-Alternative-CoE/issues",
+  "issue_tracker": "https://github.com/an-schwarz/Technische-Alternative-CoE-Push/issues",
   "requirements": [
     "ta-cmi==3.7.2"
   ],
-  "version": "2.1.11+push.6"
+  "version": "1.0.0-beta.1"
 }
