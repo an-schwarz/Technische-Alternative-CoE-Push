@@ -11,14 +11,17 @@ from homeassistant.components.sensor import SensorDeviceClass
 _LOGGER: Logger = getLogger(__package__)
 
 SCAN_INTERVAL: timedelta = timedelta(minutes=1)
+MIN_UPDATE_INTERVAL: timedelta = timedelta(seconds=1)
 
 DOMAIN: str = "ta_coe"
 
 ADDON_HOSTNAME = "a824d5a9-ta-coe"
+ADDON_PUSH_HOSTNAME = "local-ta-coe-push"
 ADDON_DEFAULT_PORT = 9000
 
 CONF_CAN_IDS = "can_ids"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_MIN_UPDATE_INTERVAL = "min_update_interval"
 CONF_ENTITIES_TO_SEND = "entities_to_send"
 CONF_SLOT_COUNT = "slot_count"
 CONF_ANALOG_ENTITIES = "analog"

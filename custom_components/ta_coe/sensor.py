@@ -81,6 +81,10 @@ class DeviceChannelSensor(CoordinatorEntity, SensorEntity):
         if channel_raw is None:
             return None
 
+        if isinstance(channel_raw["value"], str):
+            # On/Off and No/Yes are texts. With a unit HA expects a number.
+            return None
+
         unit: str = channel_raw["unit"]
 
         if unit == "l":
@@ -89,8 +93,11 @@ class DeviceChannelSensor(CoordinatorEntity, SensorEntity):
         return unit
 
     @property
-    def state_class(self) -> str:
+    def state_class(self) -> str | None:
         """Return the state class of the sensor."""
+        if isinstance(self.native_value, str):
+            return None
+
         if self.device_class in [SensorDeviceClass.ENERGY, SensorDeviceClass.WATER]:
             return SensorStateClass.TOTAL
 

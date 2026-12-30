@@ -37,5 +37,13 @@ class RefreshTask:
         _LOGGER.info("Refresh task started")
         while True:
             await asyncio.sleep(10 * 60)
-            if self._sender.has_entities():
+            if not self._sender.has_entities():
+                continue
+
+            # Do not hold back other values any longer for missing entities
+            self._sender.stop_waiting()
+            try:
                 await self._sender.update()
+            except Exception as err:  # ruff: ignore[blind-except]
+                # The task must survive, e.g. when the add-on is restarting
+                _LOGGER.warning("Could not resend the values to the server: %s", err)

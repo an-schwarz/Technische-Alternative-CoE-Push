@@ -10,19 +10,21 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryNotReady
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from ta_cmi import CoE
 
+from .client import CoEClient
 from .const import (
     ANALOG_DOMAINS,
     CONF_ANALOG_ENTITIES,
     CONF_CAN_IDS,
     CONF_DIGITAL_ENTITIES,
     CONF_ENTITIES_TO_SEND,
+    CONF_MIN_UPDATE_INTERVAL,
     CONF_SCAN_INTERVAL,
     DIGITAL_DOMAINS,
     DOMAIN,
     FREE_SLOT_MARKER_ANALOG,
     FREE_SLOT_MARKER_DIGITAL,
+    MIN_UPDATE_INTERVAL,
     SCAN_INTERVAL,
     _LOGGER,
     ConfEntityToSend,
@@ -30,6 +32,7 @@ from .const import (
 from .coordinator import CoEDataUpdateCoordinator
 from .issues import check_coe_server_2x_issue
 from .panel import async_register_panel
+from .push import PushListener
 from .refresh_task import RefreshTask
 from .state_observer import StateObserver
 from .state_sender import StateSender
@@ -54,6 +57,10 @@ def prepare_send_config(send_config: dict[str, Any]) -> dict[str, Any]:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up platform from a ConfigEntry."""
 
+    # The update listener is not active while the setup is being retried, so
+    # options saved in that state (e.g. a new server url) are applied here.
+    _apply_options(hass, entry)
+
     check_coe_server_2x_issue(hass, entry)
 
     host: str = entry.data[CONF_HOST]
@@ -63,7 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.data.get(CONF_SCAN_INTERVAL, None) is not None:
         update_interval = timedelta(minutes=entry.data.get(CONF_SCAN_INTERVAL))
 
-    coe = CoE(host, async_get_clientsession(hass))
+    coe = CoEClient(host, async_get_clientsession(hass))
 
     can_ids: list[int] = entry.data.get(CONF_CAN_IDS, [])
 
@@ -113,6 +120,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         + len(send_config.get(CONF_DIGITAL_ENTITIES, []))
         > 0
     ):
+        # Other integrations may still be starting. Released by the refresh task.
+        sender.start_waiting()
         try:
             await observer.get_all_states()
         except Exception as err:
@@ -121,6 +130,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await task.start()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    push = PushListener(
+        async_get_clientsession(hass),
+        host,
+        can_ids,
+        coordinator,
+        timedelta(
+            seconds=entry.data.get(
+                CONF_MIN_UPDATE_INTERVAL, MIN_UPDATE_INTERVAL.total_seconds()
+            )
+        ),
+    )
+    # Both tasks are cancelled automatically when the entry is unloaded
+    entry.async_create_background_task(hass, push.refresh_loop(), "ta_coe refresh")
+    entry.async_create_background_task(hass, push.listen_loop(), "ta_coe events")
 
     return True
 
@@ -134,12 +158,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+def _apply_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Move saved options into the entry data."""
+    if entry.options:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, **entry.options}, options={}
+        )
+
+
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle options update."""
-    config = dict(entry.data)
     if entry.options:
-        config.update(entry.options)
-        hass.config_entries.async_update_entry(entry, data=config, options={})
+        # Changes the entry, which calls this listener again for the reload
+        _apply_options(hass, entry)
+        return
 
     await hass.config_entries.async_reload(entry.entry_id)
 

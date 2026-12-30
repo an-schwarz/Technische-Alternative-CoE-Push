@@ -38,15 +38,17 @@ class StateSenderV2(StateSender):
 
         _LOGGER.debug(f"Send digital update to server: {entity_id}")
 
-        index = int(self._index_from_id[entity_id])
-        coe_channel = CoEChannel(
-            mode=ChannelMode.DIGITAL,
-            index=index + 1,
-            value=state,
-            unit=self.DIGITAL_UNIT,
-        )
+        coe_channels = [
+            CoEChannel(
+                mode=ChannelMode.DIGITAL,
+                index=int(index) + 1,
+                value=state,
+                unit=self.DIGITAL_UNIT,
+            )
+            for index in self._indexes_from_id[entity_id]
+        ]
 
-        await self._coe.send_digital_values_v2([coe_channel])
+        await self._coe.send_digital_values_v2(coe_channels)
 
     async def update_analog(self, entity_id: str, state: float, unit: str):
         """Update an analog state with sending update."""
@@ -54,15 +56,17 @@ class StateSenderV2(StateSender):
 
         _LOGGER.debug(f"Send digital update to server: {entity_id}")
 
-        index = int(self._index_from_id[entity_id])
-        coe_channel = CoEChannel(
-            mode=ChannelMode.ANALOG,
-            index=index + 1,
-            value=state,
-            unit=self._convert_unit_to_id(unit),
-        )
+        coe_channels = [
+            CoEChannel(
+                mode=ChannelMode.ANALOG,
+                index=int(index) + 1,
+                value=state,
+                unit=self._convert_unit_to_id(unit),
+            )
+            for index in self._indexes_from_id[entity_id]
+        ]
 
-        await self._coe.send_analog_values_v2([coe_channel])
+        await self._coe.send_analog_values_v2(coe_channels)
 
     async def update(self):
         """Send all values to the server."""

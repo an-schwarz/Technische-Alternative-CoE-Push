@@ -1,7 +1,9 @@
 """CoE state observer to track state changes."""
 
+import math
+
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_ON
-from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.core import Event, HomeAssistant, State
 from homeassistant.helpers.event import async_track_state_change_event
 from ta_cmi import CoE
 
@@ -39,7 +41,10 @@ class StateObserver:
             + entity_config.get(CONF_DIGITAL_ENTITIES, [])
         ]
 
+        # Last sent values: digital as bool, analog as (value, unit)
         self._states = {TYPE_BINARY: {}, TYPE_SENSOR: {}}
+        # Entities whose missing number was already logged
+        self._not_numeric: set[str] = set()
 
         self._unsubscribe = async_track_state_change_event(
             self._hass, self._entity_list, self._update_listener
@@ -54,68 +59,80 @@ class StateObserver:
         """Check if a state is valid."""
         return state not in ["unavailable", "unknown"]
 
-    def _has_state_changed(self, state: State) -> bool:
-        """Check if a state is new."""
-        return (
-            self._states[TYPE_BINARY].get(state.entity_id) != state.state
-            and self._states[TYPE_SENSOR].get(state.entity_id) != state.state
-        )
+    def _parse_state(self, state: State) -> tuple[float, str] | bool | None:
+        """Return (value, unit) or the digital value. None if it can not be sent."""
+        if not self._is_state_valid(state.state):
+            return None
+
+        if state.domain in DIGITAL_DOMAINS:
+            return state.state == STATE_ON
+
+        if state.domain not in ANALOG_DOMAINS:
+            return None
+
+        try:
+            value = float(state.state)
+        except ValueError:
+            value = math.nan
+
+        if not math.isfinite(value):
+            if state.entity_id not in self._not_numeric:
+                self._not_numeric.add(state.entity_id)
+                _LOGGER.warning(
+                    "%s is not sent to the CoE server: '%s' is not a number",
+                    state.entity_id,
+                    state.state,
+                )
+            return None
+
+        self._not_numeric.discard(state.entity_id)
+        return value, str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, ""))
 
     async def get_all_states(self) -> None:
         """Get all states from entities."""
         _LOGGER.debug("Update all states")
 
         for entity_id in self._entity_list:
-
             state = self._hass.states.get(entity_id)
-            domain = entity_id[0 : entity_id.find(".")]
+            parsed = None if state is None else self._parse_state(state)
 
-            if state is None or not self._is_state_valid(state.state):
+            if parsed is None:
                 continue
 
-            if domain in ANALOG_DOMAINS:
-                state_value = float(state.state)
-                self._states[TYPE_SENSOR][entity_id] = state_value
-                self._sender.update_analog_manuel(
-                    entity_id,
-                    state_value,
-                    str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")),
-                )
-
-            if domain in DIGITAL_DOMAINS:
-                state_value = state.state is STATE_ON
-                self._states[TYPE_BINARY][entity_id] = state_value
-                self._sender.update_digital_manuel(entity_id, state_value)
+            if isinstance(parsed, bool):
+                self._states[TYPE_BINARY][entity_id] = parsed
+                self._sender.update_digital_manuel(entity_id, parsed)
+            else:
+                self._states[TYPE_SENSOR][entity_id] = parsed
+                self._sender.update_analog_manuel(entity_id, *parsed)
 
         await self._sender.update()
 
-    @callback
     async def _update_listener(self, event: Event) -> None:
         """Handle state updates."""
         new_state: State | None = event.data.get("new_state", None)
+        parsed = None if new_state is None else self._parse_state(new_state)
 
-        if (
-            new_state is None
-            or not self._is_state_valid(new_state.state)
-            or not self._has_state_changed(new_state)
-        ):
+        if parsed is None:
             return
 
-        _LOGGER.debug(f"Handle new state {new_state.entity_id}: {new_state.state}")
+        entity_id = new_state.entity_id
+        states = self._states[TYPE_BINARY if isinstance(parsed, bool) else TYPE_SENSOR]
 
-        if new_state.domain in ANALOG_DOMAINS:
-            state_value = float(new_state.state)
+        # The event is also fired if only other attributes have changed
+        if states.get(entity_id) == parsed:
+            return
 
-            self._states[TYPE_SENSOR][new_state.entity_id] = state_value
+        _LOGGER.debug(f"Handle new state {entity_id}: {new_state.state}")
 
-            await self._sender.update_analog(
-                new_state.entity_id,
-                state_value,
-                str(new_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")),
-            )
+        states[entity_id] = parsed
 
-        if new_state.domain in DIGITAL_DOMAINS:
-            state_value = new_state.state is STATE_ON
-            self._states[TYPE_BINARY][new_state.entity_id] = state_value
-
-            await self._sender.update_digital(new_state.entity_id, state_value)
+        try:
+            if isinstance(parsed, bool):
+                await self._sender.update_digital(entity_id, parsed)
+            else:
+                await self._sender.update_analog(entity_id, *parsed)
+        except Exception as err:  # ruff: ignore[blind-except]
+            # Let the next event send the value, even if it is the same
+            states.pop(entity_id, None)
+            _LOGGER.warning("Could not send %s to the server: %s", entity_id, err)

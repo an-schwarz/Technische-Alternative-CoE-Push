@@ -16,6 +16,7 @@ from ta_cmi import ApiError
 
 from custom_components.ta_coe.const import (
     CONF_CAN_IDS,
+    CONF_MIN_UPDATE_INTERVAL,
     CONF_SCAN_INTERVAL,
     DOMAIN,
 )
@@ -192,6 +193,7 @@ async def test_option_flow_init(
     assert result["data"] == {
         **DUMMY_CONFIG_ENTRY,
         CONF_SCAN_INTERVAL: 10.0,
+        CONF_MIN_UPDATE_INTERVAL: 1.0,
         CONF_CAN_IDS: [19],
     }
 
@@ -215,3 +217,40 @@ async def test_option_flow_invalid_can_id(
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "init"
     assert result["errors"] == {"base": "invalid_can_id"}
+
+
+async def test_option_flow_change_host(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that the server can be changed without a new setup."""
+    await setup_platform(hass, mock_config_entry)
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    user_input = {
+        CONF_HOST: "local-ta-coe-push:9000",
+        CONF_MIN_UPDATE_INTERVAL: 2,
+        CONF_SCAN_INTERVAL: 1,
+        CONF_CAN_IDS: "19",
+    }
+
+    with patch(COE_VERSION_CHECK_PACKAGE, side_effect=ApiError("No connection")):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input=user_input
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    with patch(COE_VERSION_CHECK_PACKAGE, return_value="2.1.6+push.1"):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input=user_input
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        **DUMMY_CONFIG_ENTRY,
+        CONF_HOST: "http://local-ta-coe-push:9000",
+        CONF_MIN_UPDATE_INTERVAL: 2.0,
+        CONF_SCAN_INTERVAL: 1.0,
+        CONF_CAN_IDS: [19],
+    }

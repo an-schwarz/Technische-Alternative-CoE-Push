@@ -27,11 +27,11 @@ def test_sender_init_create_map_entity_id_to_index():
     """When sender is initialized then an entity id index mapping."""
     sender = StubStateSender(coe, DUMMY_SEND_CONFIG)
 
-    assert sender._index_from_id == {
-        "sensor.1": "0",
-        "binary_sensor.2": "0",
-        "sensor.3": "1",
-        "binary_sensor.4": "1",
+    assert sender._indexes_from_id == {
+        "sensor.1": ["0"],
+        "binary_sensor.2": ["0"],
+        "sensor.3": ["1"],
+        "binary_sensor.4": ["1"],
     }
 
 

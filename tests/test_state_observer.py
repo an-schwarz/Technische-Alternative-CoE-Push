@@ -295,11 +295,11 @@ async def test_observer_update_handler_update_same_state_analog(
 
     with (
         patch(STATE_AVAILABLE_PACKAGE, return_value=state),
-        patch(STATE_SENDER_UPDATE_ANALOG_MANUEL_PACKAGE) as sender_mock,
+        patch(STATE_SENDER_STUB_UPDATE_ANALOG_PACKAGE) as sender_mock,
     ):
         observer = StateObserver(hass, coe, state_sender, entity_list)
 
-        observer._states[TYPE_SENSOR] = {entity_id: "1"}
+        observer._states[TYPE_SENSOR] = {entity_id: (1.0, "")}
 
         mock_state_change_event(hass, state, state)
         await asyncio.sleep(0.1)
@@ -328,7 +328,7 @@ async def test_observer_update_handler_update_same_state_digital(
         observer = StateObserver(hass, coe, state_sender, entity_list)
         new_state = State(entity_id, "on")
 
-        observer._states[TYPE_BINARY] = {entity_id: "on"}
+        observer._states[TYPE_BINARY] = {entity_id: True}
 
         mock_state_change_event(hass, new_state, new_state)
         await asyncio.sleep(0.1)

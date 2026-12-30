@@ -21,12 +21,14 @@
       "init": {
         "title": "Opcções",
         "data": {
-          "scan_interval": "Intervalo de atualização (minutos)"
+          "host": "URL base do servidor (http://IP:PORT)",
+          "min_update_interval": "Tempo mínimo entre duas atualizações (segundos)",
+          "scan_interval": "Intervalo de consulta sem ligação push (minutos)"
         }
       }
     },
     "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "cannot_connect": "Falha na ligação",
       "unknown": "[%key:common::config_flow::error::unknown%]"
     }
   }

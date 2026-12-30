@@ -31,6 +31,20 @@ def patch_coe_server_check(request):
     request.addfinalizer(unpatch)
 
 
+@pytest.fixture(autouse=True)
+def no_event_stream(request: pytest.FixtureRequest) -> Generator[None]:
+    """Do not open endless event streams, except in the tests for them."""
+    if request.module.__name__.endswith("test_push"):
+        yield
+        return
+
+    with (
+        patch("custom_components.ta_coe.PushListener.listen_loop"),
+        patch("custom_components.ta_coe.PushListener.refresh_loop"),
+    ):
+        yield
+
+
 @pytest.fixture
 def mock_setup_entry() -> Generator[AsyncMock]:
     """Override async_setup_entry."""

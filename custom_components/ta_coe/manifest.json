@@ -1,17 +1,19 @@
 {
   "domain": "ta_coe",
   "name": "Technische Alternative CoE",
-  "after_dependencies": ["http"],
+  "after_dependencies": [
+    "http"
+  ],
   "codeowners": [
     "@DeerMaximum"
   ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/DeerMaximum/Technische-Alternative-CoE",
-  "iot_class": "local_polling",
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/DeerMaximum/Technische-Alternative-CoE/issues",
   "requirements": [
     "ta-cmi==3.7.2"
   ],
-  "version": "2.1.11"
+  "version": "2.1.11+push.6"
 }

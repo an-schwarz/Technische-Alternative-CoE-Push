@@ -12,6 +12,7 @@ from custom_components.ta_coe.const import (
     CONF_ANALOG_ENTITIES,
     CONF_DIGITAL_ENTITIES,
     DIGITAL_DOMAINS,
+    ConfEntityToSend,
 )
 from custom_components.ta_coe.state_sender_v1 import AnalogValue
 from tests import (
@@ -105,6 +106,23 @@ async def test_sender_digital_change_digital_page(page: int):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("index", range(32))
+async def test_sender_digital_change_is_part_of_sent_page(index: int):
+    """Test that the sent digital page contains the changed value."""
+    entities_ids = create_dummy_conf_entity_to_send(DIGITAL_DOMAINS[0], 32)
+    sender = StateSenderV1(coe, {CONF_DIGITAL_ENTITIES: entities_ids})
+
+    with patch(COE_SEND_DIGITAL_VALUES_PACKAGE) as update_mock:
+        await sender.update_digital(entities_ids[index].entity_id, True)
+
+    update_mock.assert_called_once()
+    sent_page, second_page = update_mock.call_args.args
+
+    assert second_page == (index >= 16)
+    assert [channel.index for channel in sent_page if channel.value] == [index]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("page", range(1, 9))
 async def test_sender_analog_change_analog_page(page: int):
     """Test when state added then the state on position is updated and changes are send to the server."""
@@ -191,3 +209,50 @@ async def test_sender_update_analog():
         assert expected == sent_page
 
         assert expected_page_nr == sent_page_nr
+
+
+@pytest.mark.asyncio
+async def test_sender_keeps_channels_with_unused_slots():
+    """Test that unused slots do not move the values of later slots."""
+    sender = StateSenderV1(
+        coe,
+        {
+            CONF_DIGITAL_ENTITIES: [
+                ConfEntityToSend(1, "binary_sensor.a"),
+                ConfEntityToSend(5, "binary_sensor.b"),
+                ConfEntityToSend(20, "binary_sensor.c"),
+            ],
+            CONF_ANALOG_ENTITIES: [
+                ConfEntityToSend(2, "sensor.a"),
+                ConfEntityToSend(7, "sensor.b"),
+            ],
+        },
+    )
+
+    with (
+        patch(COE_SEND_DIGITAL_VALUES_PACKAGE) as digital_mock,
+        patch(COE_SEND_ANALOG_VALUES_PACKAGE) as analog_mock,
+    ):
+        await sender.update_digital("binary_sensor.b", True)
+        sent_page, second_page = digital_mock.call_args.args
+        assert [x.index + 1 for x in sent_page if x.value] == [5]
+        assert not second_page
+
+        await sender.update_digital("binary_sensor.c", True)
+        sent_page, second_page = digital_mock.call_args.args
+        assert [x.index + 1 for x in sent_page if x.value] == [20]
+        assert second_page
+
+        await sender.update_analog("sensor.b", 5.5, "°C")
+        sent_page, page_nr = analog_mock.call_args.args
+        assert [(x.index + 1, x.value) for x in sent_page if x.value] == [(7, 5.5)]
+        assert page_nr == 2
+
+        digital_mock.reset_mock()
+        analog_mock.reset_mock()
+        await sender.update()
+
+    digital = [x for call in digital_mock.call_args_list for x in call.args[0]]
+    analog = [x for call in analog_mock.call_args_list for x in call.args[0]]
+    assert [x.index + 1 for x in digital if x.value] == [5, 20]
+    assert [(x.index + 1, x.value) for x in analog if x.value] == [(7, 5.5)]

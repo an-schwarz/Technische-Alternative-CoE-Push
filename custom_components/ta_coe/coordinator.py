@@ -31,7 +31,14 @@ class CoEDataUpdateCoordinator(DataUpdateCoordinator):
 
         _LOGGER.debug("Used update interval: %s", update_interval)
 
-        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=update_interval)
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            update_interval=update_interval,
+            # Frequent refreshes must not write unchanged states
+            always_update=False,
+        )
 
     @staticmethod
     def _format_input(target_channel: CoEChannel) -> tuple[str, str]:

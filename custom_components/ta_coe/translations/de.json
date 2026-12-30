@@ -23,13 +23,15 @@
       "init": {
         "title": "Allgemein",
         "data": {
-          "scan_interval": "Aktualisierungsintervall (Minuten)",
+          "host": "Basis-URL des Servers (http://IP:PORT)",
+          "min_update_interval": "Mindestabstand zwischen zwei Aktualisierungen (Sekunden)",
+          "scan_interval": "Abfrage nur bei fehlender Sofortmeldung alle (Minuten)",
           "can_ids": "Zu empfangende CAN-IDs (Durch Kommas getrennt)"
         }
       }
     },
     "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_can_id": "Ungültige CAN-ID",
       "unknown": "[%key:common::config_flow::error::unknown%]"
     }

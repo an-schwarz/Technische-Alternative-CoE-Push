@@ -8,7 +8,7 @@ from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
-from ta_cmi import ApiError, CoEServerConfig
+from ta_cmi import ApiError, CoE, CoEServerConfig
 
 from custom_components.ta_coe import (
     CONF_ANALOG_ENTITIES,
@@ -240,3 +240,52 @@ async def test_entities_added_when_channels_appear_later(
 
     assert hass.states.get("sensor.coe_analog_can1_1").state == "34.4"
     assert hass.states.get("sensor.coe_analog_can20_1").state == "34.4"
+
+
+@pytest.mark.parametrize("saved_before_update", [False, True])
+async def test_new_host_is_used_when_old_server_is_gone(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    saved_before_update: bool,
+) -> None:
+    """Test changing the server while the setup fails with the old one."""
+    new_host = "http://local-ta-coe-push:9000"
+
+    async def get_config(coe: CoE) -> CoEServerConfig:
+        if coe._api.host != new_host:
+            raise ApiError("Could not connect")
+        return CoEServerConfig(coe_version=1)
+
+    with (
+        patch(COEAPI_PACKAGE, return_value=DUMMY_DEVICE_API_DATA),
+        patch(COE_CHECK_SERVER_VERSION_PACKAGE, get_config),
+        patch(COE_VERSION_CHECK_PACKAGE, return_value="2.1.6+push.1"),
+        patch(OBSERVER_GET_ALL_STATES),
+        patch(REFRESH_TASK_START_PACKAGE),
+    ):
+        if saved_before_update:
+            # Left over from a version that never applied the options
+            hass.config_entries.async_update_entry(
+                mock_config_entry,
+                options={**mock_config_entry.data, CONF_HOST: new_host},
+            )
+            await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        else:
+            await hass.config_entries.async_setup(mock_config_entry.entry_id)
+            await hass.async_block_till_done()
+            assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+            result = await hass.config_entries.options.async_init(
+                mock_config_entry.entry_id
+            )
+            await hass.config_entries.options.async_configure(
+                result["flow_id"],
+                user_input={CONF_HOST: new_host, CONF_CAN_IDS: "1,20"},
+            )
+        await hass.async_block_till_done()
+
+        # Without waiting for the next automatic retry
+        assert mock_config_entry.state is ConfigEntryState.LOADED
+        assert mock_config_entry.data[CONF_HOST] == new_host
+        assert not mock_config_entry.options
+        assert mock_config_entry.data[CONF_ENTITIES_TO_SEND]
